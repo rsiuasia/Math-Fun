@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math Fun</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Math Fun">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fff2cc">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(#fff2cc, #cceaff);
+    color: #333;
+    display: flex; flex-direction: column; align-items: center;
+    height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+    touch-action: none;
+  }
+  header { width: 100%; max-width: 1000px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: clamp(28px, 4.5vw, 44px); font-weight: 900; color: #ff8a00; }
+  .modes { display: flex; background: rgba(255,255,255,.7); border-radius: 16px; padding: 4px; gap: 4px; }
+  .modes button {
+    border: 0; background: transparent; font: inherit; font-size: clamp(16px, 2.2vw, 22px); font-weight: 800;
+    padding: 10px 16px; border-radius: 12px; color: #555; cursor: pointer;
+  }
+  .modes button.on { background: #fff; color: #7b3fe4; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .stars { font-size: clamp(26px, 4vw, 38px); font-weight: 900; }
+
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 28px); width: 100%; }
+  .equation { display: flex; align-items: center; gap: clamp(10px, 2vw, 22px); font-size: clamp(64px, 11vmin, 110px); font-weight: 900; }
+  .equation.shake { animation: shake .4s linear; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 17%{transform:translateX(-14px)} 33%{transform:translateX(14px)} 50%{transform:translateX(-14px)} 67%{transform:translateX(14px)} 83%{transform:translateX(-8px)} }
+  .box {
+    width: 1.5em; height: 1.5em; border-radius: 24px; background: #fff;
+    border: 6px dashed #3b82f6; display: flex; align-items: center; justify-content: center;
+    color: rgba(0,0,0,.25); transition: transform .2s, background .2s;
+  }
+  .box.hover { transform: scale(1.1); background: #fff4a8; }
+  .box.filled { border-style: solid; }
+  .box.right { border-color: #22c55e; color: #22c55e; }
+  .box.wrong { border-color: #ef4444; color: #ef4444; }
+
+  .counters { display: flex; align-items: center; gap: 20px; font-size: clamp(30px, 5vmin, 44px); min-height: 1.4em; flex-wrap: wrap; justify-content: center; }
+  .counters .plus { font-weight: 900; }
+  .fruit { position: relative; display: inline-block; }
+  .fruit.gone { opacity: .3; }
+  .fruit.gone::after { content: "✖️"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .7em; opacity: 1; }
+  .message { font-size: clamp(24px, 4vw, 34px); font-weight: 800; color: #7b3fe4; min-height: 1.3em; text-align: center; }
+
+  .pad { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .row { display: flex; gap: 14px; }
+  .tile {
+    width: clamp(64px, 11vmin, 96px); height: clamp(64px, 11vmin, 96px); border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(34px, 6vmin, 52px); font-weight: 900; color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    box-shadow: 0 4px 6px rgba(0,0,0,.2), inset 0 -6px 0 rgba(0,0,0,.12);
+    cursor: grab; touch-action: none;
+  }
+  .tile.lifted { opacity: .3; }
+  .ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10; transform-origin: center; box-shadow: 0 12px 24px rgba(0,0,0,.3); }
+
+  .celebrate {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 220px; pointer-events: none; opacity: 0; transform: scale(.3); transition: opacity .3s, transform .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  .celebrate.show { opacity: 1; transform: scale(1); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Math Fun</h1>
+    <div class="modes" role="group" aria-label="Game mode">
+      <button data-mode="plus" class="on">Add +</button>
+      <button data-mode="minus">Take away −</button>
+      <button data-mode="mix">Both</button>
+    </div>
+    <div class="stars">⭐️ <span id="stars">0</span></div>
+  </header>
+
+  <main>
+    <div class="equation" id="equation">
+      <span id="a">2</span><span id="op">+</span><span id="b">3</span><span>=</span>
+      <div class="box" id="box">?</div>
+    </div>
+    <div class="counters" id="counters"></div>
+    <div class="message" id="message"></div>
+  </main>
+
+  <div class="pad" id="pad"></div>
+  <div class="celebrate" id="celebrate">🌟</div>
+
+<script>
+(() => {
+  const COLORS = ["#ef4444","#f97316","#22c55e","#14b8a6","#0d9488","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899","#a16207"];
+  const PRAISE = ["Great job! 🎉","You got it! 🙌","Super! 🚀","Awesome! 🌈"];
+  const $ = id => document.getElementById(id);
+
+  let mode = "plus", a = 2, b = 3, isAdd = true, stars = 0, locked = false, placed = null, wrongTimer = null;
+  const answer = () => isAdd ? a + b : a - b;
+
+  // ---- Number pad ----
+  const pad = $("pad");
+  [[0,1,2,3,4,5],[6,7,8,9,10]].forEach(nums => {
+    const row = document.createElement("div");
+    row.className = "row";
+    nums.forEach(n => {
+      const t = document.createElement("div");
+      t.className = "tile";
+      t.textContent = n;
+      t.style.background = `linear-gradient(${COLORS[n % COLORS.length]}cc, ${COLORS[n % COLORS.length]})`;
+      t.dataset.n = n;
+      row.appendChild(t);
+    });
+    pad.appendChild(row);
+  });
+
+  // ---- Drag & drop (works with finger, Apple Pencil or mouse) ----
+  const box = $("box");
+  let drag = null;
+
+  function overBox(x, y) {
+    const r = box.getBoundingClientRect();
+    return x > r.left - 40 && x < r.right + 40 && y > r.top - 40 && y < r.bottom + 40;
+  }
+
+  pad.addEventListener("pointerdown", e => {
+    const tile = e.target.closest(".tile");
+    if (!tile || locked || drag) return;
+    e.preventDefault();
+    unlockAudio();
+    const r = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true);
+    ghost.classList.add("ghost");
+    ghost.style.width = r.width + "px";
+    ghost.style.height = r.height + "px";
+    document.body.appendChild(ghost);
+    tile.classList.add("lifted");
+    drag = { tile, ghost, n: +tile.dataset.n, id: e.pointerId, sx: e.clientX, sy: e.clientY, w: r.width, h: r.height };
+    moveGhost(e.clientX, e.clientY);
+  });
+
+  function moveGhost(x, y) {
+    drag.ghost.style.transform = `translate(${x - drag.w / 2}px, ${y - drag.h / 2}px) scale(1.2)`;
+    box.classList.toggle("hover", overBox(x, y));
+  }
+
+  window.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    moveGhost(e.clientX, e.clientY);
+  });
+
+  function endDrag(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { tile, ghost, n, sx, sy } = drag;
+    ghost.remove();
+    tile.classList.remove("lifted");
+    box.classList.remove("hover");
+    drag = null;
+    if (cancelled || locked) return;
+    const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+    if (moved < 10 || overBox(e.clientX, e.clientY)) check(n);   // a tap counts too
+  }
+  window.addEventListener("pointerup", e => endDrag(e, false));
+  window.addEventListener("pointercancel", e => endDrag(e, true));
+
+  // ---- Mode buttons ----
+  document.querySelectorAll(".modes button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === btn));
+      newProblem();
+    });
+  });
+
+  // ---- Game logic ----
+  function check(n) {
+    clearTimeout(wrongTimer);
+    placed = n;
+    renderBox();
+    if (n === answer()) {
+      locked = true;
+      stars++;
+      $("stars").textContent = stars;
+      $("message").textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+      $("celebrate").classList.add("show");
+      chime(true);
+      setTimeout(() => { $("celebrate").classList.remove("show"); newProblem(); }, 1500);
+    } else {
+      $("message").textContent = "Oops! Try again 💪";
+      chime(false);
+      const eq = $("equation");
+      eq.classList.remove("shake"); void eq.offsetWidth; eq.classList.add("shake");
+      wrongTimer = setTimeout(() => { placed = null; renderBox(); }, 800);
+    }
+  }
+
+  function renderBox() {
+    box.textContent = placed === null ? "?" : placed;
+    box.className = "box" + (placed === null ? "" : " filled " + (placed === answer() ? "right" : "wrong"));
+  }
+
+  function rand(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+
+  function newProblem() {
+    let na, nb, add;
+    do {
+      add = mode === "plus" ? true : mode === "minus" ? false : Math.random() < .5;
+      if (add) { na = rand(0, 9); nb = rand(1, 10 - na); }      // sums up to 10
+      else     { na = rand(2, 10); nb = rand(1, na); }         // never below 0
+    } while (na === a && nb === b && add === isAdd);
+    a = na; b = nb; isAdd = add; placed = null; locked = false;
+    $("a").textContent = a; $("b").textContent = b; $("op").textContent = add ? "+" : "−";
+    $("message").textContent = add ? "Drag the answer into the box!" : "Take away! Drag the answer into the box!";
+    renderBox();
+    renderCounters();
+  }
+
+  function fruits(emoji, count, crossed) {
+    let html = "";
+    for (let i = 0; i < count; i++) html += `<span class="fruit${i >= count - crossed ? " gone" : ""}">${emoji}</span>`;
+    return `<span>${html}</span>`;
+  }
+  function renderCounters() {
+    $("counters").innerHTML = isAdd
+      ? fruits("🍎", a, 0) + `<span class="plus">+</span>` + fruits("🍌", b, 0)
+      : fruits("🍎", a, b);
+  }
+
+  // ---- Little sounds (no files needed) ----
+  let ctx = null;
+  function unlockAudio() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
+    if (ctx && ctx.state === "suspended") ctx.resume();
+  }
+  function chime(good) {
+    if (!ctx) return;
+    const notes = good ? [523, 659, 784] : [220, 180];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.12;
+      o.type = good ? "triangle" : "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + 0.3);
+    });
+  }
+
+  newProblem();
+
+  // ---- Offline support ----
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
